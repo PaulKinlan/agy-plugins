@@ -1,0 +1,11 @@
+{
+  "auto-reload-wake": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./scripts/on-stop-notify-watcher.sh",
+        "timeout": 3
+      }
+    ]
+  }
+}

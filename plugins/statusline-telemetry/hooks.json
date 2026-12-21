@@ -1,0 +1,35 @@
+{
+  "command-telemetry": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./scripts/record-cmd.sh session",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/record-cmd.sh pre",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/record-cmd.sh post",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "auto-reload",
+  "displayName": "Auto-Reload Server & Environment",
+  "version": "1.0.0",
+  "description": "Watches Antigravity customizations, core AGENTS.md, shell env files, and CLI tool bins, then reloads agy server with refreshed env when idle.",
+  "license": "MIT",
+  "keywords": [
+    "reload",
+    "watcher",
+    "systemd",
+    "environment",
+    "daemon"
+  ],
+  "suggestedPrompts": [
+    "Check auto-reload watcher status and recent reloads",
+    "Pause or resume automatic agy server reloads",
+    "Trigger a safe env-refreshed agy server reload"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/auto-reload"
+}

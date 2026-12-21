@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "auto-format-lint",
+  "displayName": "Auto Format & Lint",
+  "version": "1.0.0",
+  "description": "Runs detected project formatters, linters, and syntax checks after file edits and surfaces concise errors immediately.",
+  "license": "MIT",
+  "keywords": [
+    "format",
+    "lint",
+    "prettier",
+    "biome",
+    "ruff",
+    "rustfmt"
+  ],
+  "suggestedPrompts": [
+    "Format and lint all modified files in this repo"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/auto-format-lint"
+}

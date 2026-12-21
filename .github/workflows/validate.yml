@@ -1,0 +1,30 @@
+name: Validate Plugins
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends jq
+
+      - name: Validate JSON manifests and hooks
+        run: jq empty plugins/*/plugin.json plugins/*/hooks.json
+
+      - name: Syntax-check shell scripts
+        run: bash -n install.sh plugins/*/scripts/*.sh
+
+      - name: Syntax-check Python scripts
+        run: python3 -m py_compile plugins/*/scripts/*.py
+
+      - name: Secret scan
+        run: |
+          python3 plugins/sec-audit/scripts/scan-secrets.py repo . > scan.json
+          cat scan.json
+          jq -e '(.findings | length) == 0' scan.json

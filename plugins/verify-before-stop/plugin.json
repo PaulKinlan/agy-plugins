@@ -1,0 +1,23 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "verify-before-stop",
+  "displayName": "Verify Before Stop",
+  "version": "1.0.0",
+  "description": "Tracks code edits and nudges once before stopping if tests, typechecks, or lint checks haven't passed since the last edit.",
+  "license": "MIT",
+  "keywords": [
+    "testing",
+    "verification",
+    "quality",
+    "hooks"
+  ],
+  "suggestedPrompts": [
+    "Run the full verification suite for this repo"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/verify-before-stop"
+}

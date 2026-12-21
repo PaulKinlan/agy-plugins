@@ -1,0 +1,11 @@
+{
+  "git-session-snapshot": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./scripts/session-snapshot.sh",
+        "timeout": 5
+      }
+    ]
+  }
+}

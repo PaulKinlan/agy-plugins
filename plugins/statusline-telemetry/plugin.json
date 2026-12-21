@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "statusline-telemetry",
+  "displayName": "Statusline & Command Telemetry",
+  "version": "1.0.0",
+  "description": "Tracks shell command timing, duration, and status for the agy status line and terminal title, with git branch and context telemetry.",
+  "license": "MIT",
+  "keywords": [
+    "statusline",
+    "telemetry",
+    "git",
+    "cli",
+    "productivity"
+  ],
+  "suggestedPrompts": [
+    "Show recent command timings for this session",
+    "Check which shell commands took the longest in this session"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/statusline-telemetry"
+}

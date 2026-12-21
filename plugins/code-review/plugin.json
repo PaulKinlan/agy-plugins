@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "code-review",
+  "displayName": "Code Review & Commit Craft",
+  "version": "1.0.0",
+  "description": "Bundles a read-only code-reviewer agent plus /review-diff and /craft-commit skills for rigorous reviews and crisp commits/PRs.",
+  "license": "MIT",
+  "keywords": [
+    "review",
+    "git",
+    "pr",
+    "commit",
+    "quality"
+  ],
+  "suggestedPrompts": [
+    "Review my current git diff for bugs, edge cases, and missing tests",
+    "Draft a clean conventional commit message for my staged changes"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/code-review"
+}

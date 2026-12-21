@@ -1,0 +1,24 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "focus-notify",
+  "displayName": "Focus-Aware Desktop Alerts",
+  "version": "1.0.0",
+  "description": "Sends a Linux/Hyprland desktop notification when a long turn finishes or errors while the agy terminal window is unfocused.",
+  "license": "MIT",
+  "keywords": [
+    "notifications",
+    "hyprland",
+    "linux",
+    "desktop",
+    "focus"
+  ],
+  "suggestedPrompts": [
+    "Test my focus-aware desktop notification settings"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/focus-notify"
+}

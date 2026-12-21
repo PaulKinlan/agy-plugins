@@ -1,0 +1,23 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "sec-audit",
+  "displayName": "Secret & Security Audit",
+  "version": "1.0.0",
+  "description": "Scans file edits, staged git commits, and repositories for leaked API keys, tokens, private keys, and sensitive files.",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "secrets",
+    "audit",
+    "git"
+  ],
+  "suggestedPrompts": [
+    "Scan this repository for hardcoded secrets or sensitive files"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/sec-audit"
+}

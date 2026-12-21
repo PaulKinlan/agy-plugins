@@ -1,0 +1,23 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "workspace-snapshot",
+  "displayName": "Workspace Snapshot",
+  "version": "1.0.0",
+  "description": "Injects a compact git status snapshot at session start and provides a /repo-brief skill for quick repository orientation.",
+  "license": "MIT",
+  "keywords": [
+    "git",
+    "workspace",
+    "context",
+    "snapshot"
+  ],
+  "suggestedPrompts": [
+    "Give me a full workspace and git status brief"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/workspace-snapshot"
+}

@@ -1,0 +1,18 @@
+{
+  "focus-notify": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./scripts/focus-notify.sh turn-start",
+        "timeout": 3
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./scripts/focus-notify.sh stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

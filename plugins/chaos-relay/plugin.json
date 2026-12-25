@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "chaos-relay",
+  "displayName": "CHAOS Relay Bridge",
+  "version": "1.0.0",
+  "description": "Connects Antigravity agents to a CHAOS relay server (Telegram, Discord, email, and inbound webhooks) with ECDSA P-256 request signing.",
+  "license": "MIT",
+  "keywords": [
+    "chaos",
+    "relay",
+    "webhook",
+    "telegram",
+    "discord",
+    "email",
+    "mcp"
+  ],
+  "suggestedPrompts": [
+    "Check my CHAOS relay status and connected channels",
+    "Register an inbound webhook on CHAOS relay",
+    "Check for new inbound CHAOS relay messages"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/chaos-relay"
+}

@@ -8,6 +8,7 @@ Global plugins, lifecycle hooks, skills, custom agents, status line telemetry, a
 | --- | --- | --- |
 | [`auto-format-lint`](plugins/auto-format-lint/README.md) | 1 hook, 1 skill (`/format-lint`) | Runs detected project-local formatters, linters, and syntax checks after `write_file`/`edit_file`. |
 | [`auto-reload`](plugins/auto-reload/README.md) | 1 hook, 2 skills (`/auto-reload`, `/reload`) | `systemd --user` `inotifywait` watcher that refreshes shell/`mise` env and runs `agy server restart --wait` when idle. |
+| [`chaos-relay`](plugins/chaos-relay/README.md) | 1 MCP server, 1 skill (`/chaos-relay`) | Zero-dependency CHAOS Relay Bridge (ECDSA P-256 signing, inbound webhooks, Telegram, Discord, email, and untrusted message fencing). |
 | [`code-review`](plugins/code-review/README.md) | 1 agent (`code-reviewer`), 2 skills (`/review-diff`, `/craft-commit`) | Read-only senior code reviewer subagent plus Conventional Commit / PR drafting workflow. |
 | [`focus-notify`](plugins/focus-notify/README.md) | 1 hook | Focus-aware Linux/Hyprland desktop notifications (`notify-send`) when long turns finish or error while unfocused. |
 | [`sec-audit`](plugins/sec-audit/README.md) | 1 hook, 1 skill (`/secret-scan`) | Write-time and staged `git commit`/`push` secret & sensitive-file scanner (never echoes secret values). |

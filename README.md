@@ -8,13 +8,14 @@ Global plugins, lifecycle hooks, skills, custom agents, status line telemetry, a
 | --- | --- | --- |
 | [`auto-format-lint`](plugins/auto-format-lint/README.md) | 1 hook, 1 skill (`/format-lint`) | Runs detected project-local formatters, linters, and syntax checks after `write_file`/`edit_file`. |
 | [`auto-reload`](plugins/auto-reload/README.md) | 1 hook, 2 skills (`/auto-reload`, `/reload`) | `systemd --user` `inotifywait` watcher that refreshes shell/`mise` env and runs `agy server restart --wait` when idle. |
-| [`chaos-relay`](plugins/chaos-relay/README.md) | 1 MCP server, 1 skill (`/chaos-relay`) | Zero-dependency CHAOS Relay Bridge (ECDSA P-256 signing, inbound webhooks, Telegram, Discord, email, and untrusted message fencing). |
 | [`code-review`](plugins/code-review/README.md) | 1 agent (`code-reviewer`), 2 skills (`/review-diff`, `/craft-commit`) | Read-only senior code reviewer subagent plus Conventional Commit / PR drafting workflow. |
 | [`focus-notify`](plugins/focus-notify/README.md) | 1 hook | Focus-aware Linux/Hyprland desktop notifications (`notify-send`) when long turns finish or error while unfocused. |
 | [`sec-audit`](plugins/sec-audit/README.md) | 1 hook, 1 skill (`/secret-scan`) | Write-time and staged `git commit`/`push` secret & sensitive-file scanner (never echoes secret values). |
 | [`statusline-telemetry`](plugins/statusline-telemetry/README.md) | 1 hook, 1 skill (`/telemetry`) | Two-line adaptive status bar + window title showing directory, git branch/dirty/ahead-behind, last command timing/status, model, context bar, and quota. |
 | [`verify-before-stop`](plugins/verify-before-stop/README.md) | 1 hook, 1 skill (`/verify`) | Tracks code edits vs passing test/lint/typecheck commands and nudges once before stopping if edits are unverified. |
 | [`workspace-snapshot`](plugins/workspace-snapshot/README.md) | 1 hook, 1 skill (`/repo-brief`) | Injects a compact one-line git snapshot on `SessionStart` and provides an on-demand repo orientation skill. |
+
+> **Looking for CHAOS Relay?** The multi-client `chaos` plugin (Antigravity, Claude Code, Codex, Pi) now lives in [PaulKinlan/chaos-relay-plugins](https://github.com/PaulKinlan/chaos-relay-plugins/tree/main/plugins/chaos): `agy plugin install https://github.com/PaulKinlan/chaos-relay-plugins/tree/main/plugins/chaos`.
 
 ## Install
 

@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "chaos-relay": {
-      "command": "bash",
-      "args": ["-lc", "exec node \"${HOME}/.gemini/config/plugins/chaos-relay/scripts/mcp-server.mjs\""]
-    }
-  }
-}

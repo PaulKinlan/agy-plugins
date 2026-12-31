@@ -1,27 +1,17 @@
 ---
 name: shell
 description: >-
-  Open, toggle, replace, close, inspect, or configure a floating right-edge
-  side-shell terminal window rooted at the active agy session's project
-  directory.
+  Open an interactive PTY shell inside the Antigravity side panel (agy --hub or
+  Desktop App), automatically rooted in the active session's project directory.
 ---
 
-# Side Shell
+# Project Side Shell
 
-Run [side_shell.py](../../scripts/side_shell.py) to control the floating Ghostty side-shell window docked on the right edge of your focused Hyprland monitor.
+Call the `open_shell` MCP tool from the `side-shell` MCP server (`side-shell_open_shell`):
 
-## Subcommands
+- Pass `directory` if the user specified a folder.
+- Pass `command` if the user asked to run a command after opening.
+- Pass `restart: true` if the user asked for a fresh shell.
+- Otherwise call `open_shell` with `{}` so it opens in the active session's resolved project directory.
 
-| User intent | Command |
-| :--- | :--- |
-| `/shell` | `python3 ../../scripts/side_shell.py open` |
-| `/shell <dir>` | `python3 ../../scripts/side_shell.py open <dir>` |
-| `/shell new` | `python3 ../../scripts/side_shell.py open --new` |
-| `/shell replace [dir]` | `python3 ../../scripts/side_shell.py open --replace [dir]` |
-| `/shell toggle` | `python3 ../../scripts/side_shell.py toggle` |
-| `/shell close` | `python3 ../../scripts/side_shell.py close` |
-| `/shell status` | `python3 ../../scripts/side_shell.py status` |
-| `/shell config ...` | `python3 ../../scripts/side_shell.py config ...` |
-| `/shell -- <cmd>` | `python3 ../../scripts/side_shell.py open --cmd <cmd>` |
-
-Run the single matching command and briefly report the action and resolved directory (without dumping extra output).
+Briefly confirm the shell's working directory and remind the user to interact with it in the **Project Shell** side-panel tab.

@@ -3,7 +3,7 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "python3 ./scripts/side_shell.py hook",
+        "command": "python3 ./scripts/project_resolver.py hook",
         "timeout": 3
       }
     ],
@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ./scripts/side_shell.py hook",
+            "command": "python3 ./scripts/project_resolver.py hook",
             "timeout": 3
           }
         ]

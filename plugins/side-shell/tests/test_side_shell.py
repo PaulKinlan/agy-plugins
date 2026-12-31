@@ -1,124 +1,31 @@
 #!/usr/bin/env python3
-"""Unit and integration tests for side_shell.py (never spawns real GUI windows)."""
+"""Unit and end-to-end tests for side-shell MCP App (resolver, PTY, stdio MCP)."""
 
 from __future__ import annotations
 
-import copy
+import base64
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
-SCRIPT_DIR = pathlib.Path(__file__).resolve().parent.parent / "scripts"
+PLUGIN_ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPT_DIR = PLUGIN_ROOT / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
-import side_shell as ss  # noqa: E402
+import mcp_terminal_server as mts  # noqa: E402
+import project_resolver as pr  # noqa: E402
 
 
-class TestDockedGeometry(unittest.TestCase):
-    def test_hidpi_primary_monitor_right_docked(self) -> None:
-        cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-        monitors = [
-            {
-                "name": "DP-1",
-                "width": 3840,
-                "height": 2160,
-                "x": 0,
-                "y": 0,
-                "scale": 2,
-                "reserved": [0, 26, 0, 0],
-                "transform": 0,
-                "focused": True,
-            }
-        ]
-        geom = ss.compute_docked_geometry(monitors, cfg)
-        # Logical: 1920x1080, usable: 1920x1054
-        # win_w: int(1920 * 0.38) = 729; win_h: int(1054 * 0.90) = 948
-        # x: 0 + 1920 - 729 - 16 = 1175; y: 26 + (1054 - 948) // 2 = 79
-        self.assertEqual(geom["monitor"], "DP-1")
-        self.assertEqual(geom["width"], 729)
-        self.assertEqual(geom["height"], 948)
-        self.assertEqual(geom["x"], 1175)
-        self.assertEqual(geom["y"], 79)
-
-    def test_secondary_fractional_monitor_is_monitor_relative(self) -> None:
-        cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-        monitors = [
-            {
-                "name": "DP-1",
-                "width": 3840,
-                "height": 2160,
-                "x": 0,
-                "y": 0,
-                "scale": 2,
-                "reserved": [0, 26, 0, 0],
-                "focused": False,
-            },
-            {
-                "name": "DP-2",
-                "width": 2560,
-                "height": 1440,
-                "x": 1920,
-                "y": 0,
-                "scale": 1.6,
-                "reserved": [0, 26, 0, 0],
-                "focused": True,
-            },
-        ]
-        geom = ss.compute_docked_geometry(monitors, cfg)
-        # Logical: 1600x900, usable: 1600x874
-        # win_w: int(1600 * 0.38) = 608; win_h: int(874 * 0.90) = 786
-        # Must NOT add monitor x=1920 -> 0 + 1600 - 608 - 16 = 976
-        self.assertEqual(geom["monitor"], "DP-2")
-        self.assertEqual(geom["width"], 608)
-        self.assertEqual(geom["height"], 786)
-        self.assertEqual(geom["x"], 976)
-        self.assertLess(geom["x"], 1600)
-
-    def test_rotated_monitor_swaps_dimensions(self) -> None:
-        cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-        monitors = [
-            {
-                "name": "DP-3",
-                "width": 1920,
-                "height": 1080,
-                "x": 0,
-                "y": 0,
-                "scale": 1,
-                "reserved": [0, 0, 0, 0],
-                "transform": 1,
-                "focused": True,
-            }
-        ]
-        geom = ss.compute_docked_geometry(monitors, cfg)
-        # Swapped logical: 1080x1920
-        self.assertEqual(geom["width"], 520)  # min_width clamp (int(1080*0.38)=410)
-        self.assertEqual(geom["height"], int(1920 * 0.90))
-        self.assertEqual(geom["x"], 1080 - 520 - 16)
-
-    def test_left_edge_docking(self) -> None:
-        cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-        cfg["side"] = "left"
-        monitors = [
-            {
-                "name": "DP-1",
-                "width": 1920,
-                "height": 1080,
-                "scale": 1,
-                "reserved": [10, 20, 0, 0],
-                "focused": True,
-            }
-        ]
-        geom = ss.compute_docked_geometry(monitors, cfg)
-        self.assertEqual(geom["x"], 10 + 16)
-
-
-class TestDirectoryResolution(unittest.TestCase):
-    def test_priority_chain(self) -> None:
+class TestProjectResolver(unittest.TestCase):
+    def test_priority_chain_and_recent_dirs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             proj_explicit = base / "explicit-proj"
@@ -159,39 +66,44 @@ class TestDirectoryResolution(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-            cfg["container_dirs"] = [str(base)]
-
-            with mock.patch.object(ss, "get_brain_dir", return_value=brain_dir), mock.patch.object(
-                ss, "get_cache_dir", return_value=cache_dir
-            ), mock.patch.object(ss, "is_ignored_path", return_value=False):
-                # 1. Explicit file resolves to parent dir
-                d, src, name = ss.resolve_target_dir(explicit_dir=str(dummy_file), conv_id=conv_id, config=cfg)
+            with mock.patch.object(pr, "get_brain_dir", return_value=brain_dir), mock.patch.object(
+                pr, "get_cache_dir", return_value=cache_dir
+            ), mock.patch.object(pr, "is_ignored_path", return_value=False):
+                d, src, name = pr.resolve_target_dir(
+                    explicit_dir=str(dummy_file), conv_id=conv_id, container_dirs=[str(base)]
+                )
                 self.assertEqual((d, src, name), (str(proj_explicit), "explicit", "explicit-proj"))
 
-                # 2. session-namer wins (skipping container dir even with score 99)
-                d, src, name = ss.resolve_target_dir(conv_id=conv_id, cwd=str(nested_git), config=cfg)
+                d, src, name = pr.resolve_target_dir(
+                    conv_id=conv_id, cwd=str(nested_git), container_dirs=[str(base)]
+                )
                 self.assertEqual((d, src, name), (str(proj_sn), "session-namer", "sn-proj"))
 
-                # 3. Tracker wins when session-namer state missing
                 sn_file.unlink()
-                d, src, name = ss.resolve_target_dir(conv_id=conv_id, cwd=str(nested_git), config=cfg)
+                d, src, name = pr.resolve_target_dir(
+                    conv_id=conv_id, cwd=str(nested_git), container_dirs=[str(base)]
+                )
                 self.assertEqual((d, src, name), (str(proj_tr), "side-shell-tracker", "tr-proj"))
 
-                # 4. Hotkey mode (no conv_id) reads active_project.json
-                d, src, name = ss.resolve_target_dir(conv_id="", cwd=str(nested_git), config=cfg)
+                d, src, name = pr.resolve_target_dir(
+                    conv_id="", cwd=str(nested_git), container_dirs=[str(base)]
+                )
                 self.assertEqual((d, src, name), (str(proj_active), "active-project", "active-proj"))
 
-                # 5. Git root walk-up when no tracker/state matches
+                recent = pr.list_recent_project_dirs(limit=10, container_dirs=[str(base)])
+                recent_paths = [item["path"] for item in recent]
+                self.assertIn(str(proj_active), recent_paths)
+                self.assertIn(str(proj_tr), recent_paths)
+
                 active_file.unlink()
-                d, src, name = ss.resolve_target_dir(conv_id="", cwd=str(nested_git), config=cfg)
+                d, src, name = pr.resolve_target_dir(
+                    conv_id="", cwd=str(nested_git), container_dirs=[str(base)]
+                )
                 self.assertEqual((d, src, name), (str(proj_git), "git-root", "git-proj"))
 
-
-class TestHookTrackerCLI(unittest.TestCase):
-    def test_hook_updates_cache_and_outputs_empty_json(self) -> None:
-        # Use a temp dir outside /tmp because /tmp is intentionally ignored by is_ignored_path().
-        with tempfile.TemporaryDirectory(dir=str(SCRIPT_DIR.parent)) as tmp:
+    def test_hook_cli_passive_tracking(self) -> None:
+        # Use a temp dir outside /tmp because /tmp is intentionally ignored.
+        with tempfile.TemporaryDirectory(dir=str(PLUGIN_ROOT)) as tmp:
             base = pathlib.Path(tmp)
             proj = base / "demo-app"
             proj.mkdir()
@@ -201,7 +113,7 @@ class TestHookTrackerCLI(unittest.TestCase):
 
             env = os.environ.copy()
             env["HOME"] = str(fake_home)
-            script = str(SCRIPT_DIR / "side_shell.py")
+            script = str(SCRIPT_DIR / "project_resolver.py")
 
             payload = {
                 "hookEventName": "PostToolUse",
@@ -222,304 +134,229 @@ class TestHookTrackerCLI(unittest.TestCase):
 
             cache = fake_home / ".gemini" / "antigravity-cli" / "cache" / "side-shell"
             active = json.loads((cache / "active_project.json").read_text(encoding="utf-8"))
-            by_conv = json.loads((cache / "by_conv" / "conv-hook-1.json").read_text(encoding="utf-8"))
             self.assertEqual(active["dir"], str(proj))
-            self.assertEqual(by_conv["dir"], str(proj))
-            self.assertEqual(by_conv["project_name"], "demo-app")
 
 
-class TestHyprlandActions(unittest.TestCase):
-    def setUp(self) -> None:
-        self.cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-        self.cfg["terminal"] = "ghostty"
-        self.monitors = [
-            {
-                "name": "DP-1",
-                "width": 3840,
-                "height": 2160,
-                "x": 0,
-                "y": 0,
-                "scale": 2,
-                "reserved": [0, 26, 0, 0],
-                "focused": True,
-            }
-        ]
-
-    def _make_hypr_mock(self, clients: list[dict], ws_id: int = 1, ws_name: str = "1"):
-        calls: list[list[str]] = []
-
-        def fake_hyprctl(args: list[str], timeout: float = 3.0):
-            calls.append(list(args))
-            if args == ["monitors", "-j"]:
-                return 0, json.dumps(self.monitors), ""
-            if args == ["clients", "-j"]:
-                return 0, json.dumps(clients), ""
-            if args == ["activeworkspace", "-j"]:
-                return 0, json.dumps({"id": ws_id, "name": ws_name}), ""
-            return 0, "ok", ""
-
-        return fake_hyprctl, calls
-
-    def test_open_spawns_right_docked_ghostty(self) -> None:
-        fake, calls = self._make_hypr_mock([])
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake):
-            res = ss.open_shell("/home/u/Code/chores", "chores", self.cfg)
-        self.assertEqual(res["action"], "spawned")
-        self.assertEqual(res["backend"], "hyprland")
-        eval_calls = [c for c in calls if c[0] == "eval"]
-        self.assertEqual(len(eval_calls), 1)
-        lua_code = eval_calls[0][1]
-        self.assertIn("hl.window_rule", lua_code)
-        self.assertIn('name = "agy-side-shell"', lua_code)
-        self.assertIn("float = true", lua_code)
-        self.assertIn("size = { 729, 948 }", lua_code)
-        self.assertIn("move = { 1175, 79 }", lua_code)
-        self.assertIn("hl.dsp.exec_cmd", lua_code)
-        self.assertIn("ghostty", lua_code)
-        self.assertIn("--gtk-single-instance=false", lua_code)
-        self.assertIn("--class=com.agy.side-shell", lua_code)
-        self.assertIn("--working-directory=/home/u/Code/chores", lua_code)
-        self.assertNotIn("\\u00b7", lua_code)
-        self.assertIn("Shell · chores", lua_code)
-
-    def test_open_replace_closes_existing_then_spawns(self) -> None:
-        clients = [
-            {
-                "address": "0xabc",
-                "class": "com.agy.side-shell",
-                "title": "Shell · old",
-                "workspace": {"id": 1, "name": "1"},
-            }
-        ]
-        fake, calls = self._make_hypr_mock(clients)
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake):
-            res = ss.open_shell("/home/u/Code/new", "new", self.cfg, replace=True)
-        self.assertEqual(res["action"], "spawned")
-        self.assertIn(["dispatch", 'hl.dsp.window.close({ window = "address:0xabc" })'], calls)
-        self.assertTrue(any(c[0] == "eval" for c in calls))
-
-    def test_toggle_spawn_hide_restore(self) -> None:
-        # 1. Spawn when none exists
-        fake1, calls1 = self._make_hypr_mock([])
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake1):
-            r1 = ss.toggle_shell("/home/u/Code/chores", "chores", self.cfg)
-        self.assertEqual(r1["action"], "spawned")
-        self.assertTrue(any(c[0] == "eval" for c in calls1))
-
-        # 2. Hide when visible on active workspace
-        visible_clients = [
-            {
-                "address": "0x123",
-                "class": "com.agy.side-shell",
-                "title": "Shell · chores",
-                "workspace": {"id": 1, "name": "1"},
-            }
-        ]
-        fake2, calls2 = self._make_hypr_mock(visible_clients, ws_id=1, ws_name="1")
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake2):
-            r2 = ss.toggle_shell("/home/u/Code/chores", "chores", self.cfg)
-        self.assertEqual(r2["action"], "hidden")
-        self.assertIn(
-            [
-                "dispatch",
-                'hl.dsp.window.move({ workspace = "special:agy-side-shell", follow = false, window = "address:0x123" })',
-            ],
-            calls2,
-        )
-
-        # 3. Restore when hidden in special workspace
-        hidden_clients = [
-            {
-                "address": "0x123",
-                "class": "com.agy.side-shell",
-                "title": "Shell · chores",
-                "workspace": {"id": -99, "name": "special:agy-side-shell"},
-            }
-        ]
-        fake3, calls3 = self._make_hypr_mock(hidden_clients, ws_id=2, ws_name="2")
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake3):
-            r3 = ss.toggle_shell("/home/u/Code/chores", "chores", self.cfg)
-        self.assertEqual(r3["action"], "restored")
-        eval3 = [c[1] for c in calls3 if c[0] == "eval"]
-        self.assertEqual(len(eval3), 1)
-        self.assertIn(
-            'hl.dispatch(hl.dsp.window.move({ workspace = "2", follow = true, window = "address:0x123" }))',
-            eval3[0],
-        )
-        self.assertIn('hl.dispatch(hl.dsp.focus({ window = "address:0x123" }))', eval3[0])
-        self.assertIn(
-            'hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:0x123" }))',
-            eval3[0],
-        )
-
-    def test_close_all_matching(self) -> None:
-        clients = [
-            {"address": "0x1", "class": "com.agy.side-shell", "title": "Shell · a"},
-            {"address": "0x2", "class": "com.mitchellh.ghostty", "title": "Main"},
-            {"address": "0x3", "class": "com.agy.side-shell", "title": "Shell · b"},
-        ]
-        fake, calls = self._make_hypr_mock(clients)
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake):
-            res = ss.close_shell(self.cfg)
-        self.assertEqual(res["count"], 2)
-        self.assertIn(["dispatch", 'hl.dsp.window.close({ window = "address:0x1" })'], calls)
-        self.assertIn(["dispatch", 'hl.dsp.window.close({ window = "address:0x3" })'], calls)
-        self.assertNotIn(["dispatch", 'hl.dsp.window.close({ window = "address:0x2" })'], calls)
-
-
-class TestConfigCLI(unittest.TestCase):
-    def test_config_set_and_show(self) -> None:
+class TestPtySession(unittest.TestCase):
+    def test_pty_pwd_resize_sigint_close(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            env = os.environ.copy()
-            env["PLUGIN_DATA"] = tmp
-            script = str(SCRIPT_DIR / "side_shell.py")
+            sess = mts.PtySession("test-pty", cwd=tmp, shell="/bin/sh", cols=80, rows=24)
+            try:
+                # 1. Verify pwd output reflects target cwd
+                seq0 = sess.poll(0, timeout_ms=150)["seq"]
+                sess.write(b"pwd\r", wait_ms=150)
+                collected = b""
+                deadline = time.monotonic() + 2.0
+                seq = seq0
+                while time.monotonic() < deadline:
+                    snap = sess.poll(seq, timeout_ms=200)
+                    collected += base64.b64decode(snap["data"])
+                    seq = snap["seq"]
+                    if tmp.encode("utf-8") in collected:
+                        break
+                self.assertIn(tmp.encode("utf-8"), collected)
 
-            p1 = subprocess.run(
-                [sys.executable, script, "config", "--set", "side=left", "--set", "width_pct=0.42"],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=True,
-            )
-            data1 = json.loads(p1.stdout)
-            self.assertEqual(data1["config"]["side"], "left")
-            self.assertAlmostEqual(data1["config"]["width_pct"], 0.42)
+                # 2. Verify resize
+                rz = sess.resize(120, 40)
+                self.assertTrue(rz["ok"])
+                self.assertEqual((sess.cols, sess.rows), (120, 40))
 
-            p2 = subprocess.run(
-                [sys.executable, script, "config", "--show"],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=True,
-            )
-            data2 = json.loads(p2.stdout)
-            self.assertEqual(data2["config"]["side"], "left")
+                # 3. Verify SIGINT interrupts a sleeping command
+                sess.write(b"sleep 30\r", wait_ms=100)
+                time.sleep(0.1)
+                sig_res = sess.send_signal("SIGINT")
+                self.assertTrue(sig_res["ok"])
+                time.sleep(0.1)
+                seq_after = sess._snapshot_after(-1)["seq"]
+                sess.write(b"echo ALIVE_AFTER_INT\r", wait_ms=150)
+                out = b""
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline:
+                    snap = sess.poll(seq_after, timeout_ms=200)
+                    out += base64.b64decode(snap["data"])
+                    seq_after = snap["seq"]
+                    if b"ALIVE_AFTER_INT" in out:
+                        break
+                self.assertIn(b"ALIVE_AFTER_INT", out)
+            finally:
+                sess.close()
+            self.assertFalse(sess.alive)
 
 
-class TestSlashCommandIntercept(unittest.TestCase):
-    def test_parse_shell_slash_command(self) -> None:
-        self.assertEqual(ss.parse_shell_slash_command("/shell"), [])
-        self.assertEqual(ss.parse_shell_slash_command("/side-shell:shell"), [])
-        self.assertEqual(ss.parse_shell_slash_command("/shell toggle"), ["toggle"])
-        self.assertEqual(ss.parse_shell_slash_command("/shell close"), ["close"])
-        self.assertEqual(ss.parse_shell_slash_command("/shell /some/dir"), ["/some/dir"])
-        self.assertEqual(
-            ss.parse_shell_slash_command("/shell -- git status"),
-            ["--", "git", "status"],
+class TestMcpStdioServer(unittest.TestCase):
+    def test_mcp_protocol_resources_and_concurrency(self) -> None:
+        server_script = str(SCRIPT_DIR / "mcp_terminal_server.py")
+        proc = subprocess.Popen(
+            [sys.executable, server_script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
         )
-        self.assertEqual(
-            ss.parse_shell_slash_command("<USER_REQUEST>\n/shell toggle\n</USER_REQUEST>"),
-            ["toggle"],
-        )
-        self.assertIsNone(ss.parse_shell_slash_command("can you run /shell later?"))
-        self.assertIsNone(ss.parse_shell_slash_command("/shell\nsecond line"))
-        self.assertIsNone(ss.parse_shell_slash_command("/other-command"))
+        assert proc.stdin is not None and proc.stdout is not None
 
-    def test_preinvocation_terminates_without_llm(self) -> None:
-        cfg = copy.deepcopy(ss.DEFAULT_CONFIG)
-        cfg["terminal"] = "ghostty"
-        monitors = [
-            {
-                "name": "DP-1",
-                "width": 3840,
-                "height": 2160,
-                "scale": 2,
-                "reserved": [0, 26, 0, 0],
-                "focused": True,
-            }
-        ]
-        calls: list[list[str]] = []
+        responses: dict[int, dict] = {}
+        cond = threading.Condition()
 
-        def fake_hyprctl(args: list[str], timeout: float = 3.0):
-            calls.append(list(args))
-            if args == ["monitors", "-j"]:
-                return 0, json.dumps(monitors), ""
-            if args == ["clients", "-j"]:
-                return 0, "[]", ""
-            if args == ["activeworkspace", "-j"]:
-                return 0, json.dumps({"id": 1, "name": "1"}), ""
-            return 0, "ok", ""
+        def reader() -> None:
+            for line in proc.stdout:  # type: ignore[union-attr]
+                line = line.strip()
+                if not line:
+                    continue
+                msg = json.loads(line)
+                if "id" in msg:
+                    with cond:
+                        responses[int(msg["id"])] = msg
+                        cond.notify_all()
 
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake_hyprctl), mock.patch.object(
-            ss, "resolve_target_dir", return_value=("/home/u/Code/chores", "session-namer", "chores")
-        ):
-            out = ss.process_hook_event(
+        t = threading.Thread(target=reader, daemon=True)
+        t.start()
+
+        def send(msg: dict) -> None:
+            proc.stdin.write(json.dumps(msg) + "\n")  # type: ignore[union-attr]
+            proc.stdin.flush()  # type: ignore[union-attr]
+
+        def wait_for(req_id: int, timeout: float = 5.0) -> dict:
+            deadline = time.monotonic() + timeout
+            with cond:
+                while req_id not in responses:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        raise AssertionError(f"Timed out waiting for response id={req_id}")
+                    cond.wait(timeout=rem)
+                return responses.pop(req_id)
+
+        try:
+            # 1. initialize
+            send(
                 {
-                    "hookEventName": "PreInvocation",
-                    "invocationNum": 0,
-                    "conversationId": "c1",
-                    "lastUserInput": "/shell",
-                    "cwd": "/home/u/Code/chores",
-                },
-                config=cfg,
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {"protocolVersion": "2025-03-26", "capabilities": {}},
+                }
             )
-        self.assertEqual(out.get("terminationBehavior"), "terminate")
-        step = out["injectSteps"][0]["systemMessage"]
-        self.assertIn("Opened side shell", step["systemMessage"])
-        self.assertEqual(step["systemMessage"], step["metadata"]["user_markdown"])
-        self.assertTrue(any(c[0] == "eval" for c in calls))
+            r1 = wait_for(1)["result"]
+            self.assertIn("tools", r1["capabilities"])
+            self.assertIn("resources", r1["capabilities"])
+            send({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
 
-        # /shell configurre -> errorMessage with help hint
-        err_out = ss.process_hook_event(
-            {
-                "hookEventName": "PreInvocation",
-                "invocationNum": 0,
-                "conversationId": "c1",
-                "lastUserInput": "/shell configurre",
-                "cwd": "/home/u/Code/chores",
-            },
-            config=cfg,
-        )
-        self.assertEqual(err_out.get("terminationBehavior"), "terminate")
-        err_msg = err_out["injectSteps"][0]["errorMessage"]["userMessage"]
-        self.assertIn("Try `/shell help`", err_msg)
+            # 2. tools/list metadata checks
+            send({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+            tools = {t["name"]: t for t in wait_for(2)["result"]["tools"]}
+            open_tool = tools["open_shell"]
+            self.assertEqual(open_tool["_meta"]["ui"]["resourceUri"], "ui://side-shell/terminal.html")
+            ep = open_tool["_meta"]["com.google.antigravity/ui"]["entrypoints"][0]
+            self.assertEqual(ep["type"], "aux_pane")
+            self.assertEqual(ep["tabKey"], "resourceUri")
+            for helper in ("shell_write", "shell_poll", "shell_resize", "shell_control"):
+                self.assertEqual(tools[helper]["_meta"]["ui"]["visibility"], ["app"])
 
-        # /shell help -> usage text
-        help_out = ss.process_hook_event(
-            {
-                "hookEventName": "PreInvocation",
-                "invocationNum": 0,
-                "conversationId": "c1",
-                "lastUserInput": "/shell help",
-                "cwd": "/home/u/Code/chores",
-            },
-            config=cfg,
-        )
-        self.assertEqual(help_out.get("terminationBehavior"), "terminate")
-        self.assertIn("Usage: `/shell", help_out["injectSteps"][0]["systemMessage"]["systemMessage"])
+            # 3. resources/list & resources/read (offline, no external CDN tags)
+            send({"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {}})
+            res_list = wait_for(3)["result"]["resources"]
+            self.assertEqual(res_list[0]["uri"], "ui://side-shell/terminal.html")
+            self.assertEqual(res_list[0]["mimeType"], "text/html;profile=mcp-app")
 
-        # /side-shell:shell toggle
-        calls.clear()
-        with mock.patch.object(ss, "run_hyprctl", side_effect=fake_hyprctl), mock.patch.object(
-            ss, "resolve_target_dir", return_value=("/home/u/Code/chores", "session-namer", "chores")
-        ):
-            out2 = ss.process_hook_event(
+            send(
                 {
-                    "hookEventName": "PreInvocation",
-                    "invocationNum": 0,
-                    "conversationId": "c1",
-                    "lastUserInput": "/side-shell:shell toggle",
-                    "cwd": "/home/u/Code/chores",
-                },
-                config=cfg,
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "resources/read",
+                    "params": {"uri": "ui://side-shell/terminal.html"},
+                }
             )
-        self.assertEqual(out2.get("terminationBehavior"), "terminate")
-        self.assertTrue(any(c[0] == "eval" for c in calls))
+            content = wait_for(4)["result"]["contents"][0]
+            self.assertEqual(content["mimeType"], "text/html;profile=mcp-app")
+            html = content["text"]
+            self.assertIn("ui/initialize", html)
+            self.assertIn("ui/notifications/initialized", html)
+            self.assertIsNone(re.search(r"<script[^>]+src=[\"']https?://", html, re.I))
+            self.assertIsNone(re.search(r"<link[^>]+href=[\"']https?://", html, re.I))
 
-        # invocationNum == 1 must NOT re-trigger
-        calls.clear()
-        out3 = ss.process_hook_event(
-            {
-                "hookEventName": "PreInvocation",
-                "invocationNum": 1,
-                "conversationId": "c1",
-                "lastUserInput": "/shell",
-                "cwd": "/home/u/Code/chores",
-            },
-            config=cfg,
-        )
-        self.assertEqual(out3, {})
-        self.assertEqual(calls, [])
+            # 4. open_shell in a temp directory
+            with tempfile.TemporaryDirectory() as tmp:
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 5,
+                        "method": "tools/call",
+                        "params": {"name": "open_shell", "arguments": {"directory": tmp}},
+                    }
+                )
+                open_res = wait_for(5)["result"]
+                self.assertFalse(open_res.get("isError", False))
+                sc = open_res["structuredContent"]
+                self.assertEqual(sc["cwd"], os.path.normpath(tmp))
+                start_seq = sc["seq"]
+
+                # 5. Concurrency check: start a 2000ms long-poll, then immediately send shell_write!
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 6,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "shell_poll",
+                            "arguments": {"afterSeq": start_seq, "timeoutMs": 2000},
+                        },
+                    }
+                )
+                t0 = time.monotonic()
+                time.sleep(0.08)
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 7,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "shell_write",
+                            "arguments": {"data": "echo CONCURRENT_OK\r", "waitMs": 80},
+                        },
+                    }
+                )
+                write_res = wait_for(7, timeout=1.0)["result"]
+                elapsed_write = time.monotonic() - t0
+                self.assertFalse(write_res.get("isError", False))
+                self.assertLess(elapsed_write, 1.0)
+
+                poll_res = wait_for(6, timeout=2.5)["result"]
+                poll_bytes = base64.b64decode(poll_res["structuredContent"]["data"])
+                write_bytes = base64.b64decode(write_res["structuredContent"]["data"])
+                self.assertIn(b"CONCURRENT_OK", poll_bytes + write_bytes)
+
+                # 6. shell_resize & shell_control close
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 8,
+                        "method": "tools/call",
+                        "params": {"name": "shell_resize", "arguments": {"cols": 110, "rows": 35}},
+                    }
+                )
+                self.assertTrue(wait_for(8)["result"]["structuredContent"]["ok"])
+
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 9,
+                        "method": "tools/call",
+                        "params": {"name": "shell_control", "arguments": {"action": "close"}},
+                    }
+                )
+                self.assertTrue(wait_for(9)["result"]["structuredContent"]["closed"])
+        finally:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                proc.terminate()
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2.0)
 
 
 if __name__ == "__main__":

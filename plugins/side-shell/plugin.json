@@ -1,22 +1,21 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "side-shell",
-  "displayName": "Floating Project Side Shell",
+  "displayName": "Project Side Shell",
   "version": "1.0.0",
-  "description": "Opens your default shell in a floating right-edge Ghostty side window rooted at the active agy session's project directory, with zero-LLM /shell interception.",
+  "description": "Interactive PTY shell MCP App in the Antigravity side panel (agy --hub & Desktop App), automatically rooted in the active session's project directory.",
   "license": "MIT",
   "keywords": [
     "shell",
     "terminal",
-    "ghostty",
-    "hyprland",
-    "linux",
+    "pty",
+    "mcp-app",
+    "hub",
     "productivity"
   ],
   "suggestedPrompts": [
-    "Open a side shell in the current project directory",
-    "Check side-shell status and monitor geometry",
-    "Toggle the floating side shell"
+    "Open a project shell in the side panel",
+    "Open a shell in the current project and run git status"
   ],
   "author": {
     "name": "Paul Kinlan",

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "side-shell",
+  "displayName": "Floating Project Side Shell",
+  "version": "1.0.0",
+  "description": "Opens your default shell in a floating right-edge Ghostty side window rooted at the active agy session's project directory, with zero-LLM /shell interception.",
+  "license": "MIT",
+  "keywords": [
+    "shell",
+    "terminal",
+    "ghostty",
+    "hyprland",
+    "linux",
+    "productivity"
+  ],
+  "suggestedPrompts": [
+    "Open a side shell in the current project directory",
+    "Check side-shell status and monitor geometry",
+    "Toggle the floating side shell"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/side-shell"
+}

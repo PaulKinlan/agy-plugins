@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "session-namer",
+  "displayName": "Dynamic Agent View Session Namer",
+  "version": "1.0.0",
+  "description": "Dynamically names agy sessions in Agent View with live color status dots, failure alert tags, resolved project directory, and evolving multi-turn intent.",
+  "license": "MIT",
+  "keywords": [
+    "agentview",
+    "session",
+    "naming",
+    "status",
+    "cli",
+    "productivity"
+  ],
+  "suggestedPrompts": [
+    "Explain why this session has its current name",
+    "Backfill improved titles for my existing Agent View sessions",
+    "Lock a custom title for this session"
+  ],
+  "author": {
+    "name": "Paul Kinlan",
+    "url": "https://github.com/PaulKinlan"
+  },
+  "repository": "https://github.com/PaulKinlan/agy-plugins",
+  "homepage": "https://github.com/PaulKinlan/agy-plugins/tree/main/plugins/session-namer"
+}
